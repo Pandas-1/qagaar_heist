@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Qagaar Heist — Treasure Hunt</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <main class="container">
+    <header class="hero">
+      <div class="badge" id="stage-badge">Loading...</div>
+      <h1 id="hunt-title">Qagaar Heist</h1>
+      <p class="subtitle" id="hunt-subtitle"></p>
+
+      <div class="progress-track" aria-label="Hunt progress">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+    </header>
+
+    <section class="card" id="clue-card" aria-live="polite">
+      <div class="card-label" id="clue-label">Current Clue</div>
+      <p class="clue-text" id="clue-text"></p>
+
+      <form id="unlock-form" class="unlock-form" autocomplete="off">
+        <label class="sr-only" for="passphrase-input">Enter passphrase</label>
+        <input
+          id="passphrase-input"
+          type="text"
+          placeholder="Enter passphrase from this spot..."
+          autocomplete="off"
+          autocapitalize="none"
+          autocorrect="off"
+          spellcheck="false"
+          required
+        >
+        <button type="submit" class="btn-primary" id="submit-btn">
+          Unlock Next Clue
+        </button>
+      </form>
+
+      <p class="error-msg" id="error-msg" role="alert" hidden></p>
+    </section>
+
+    <section class="card victory-card" id="victory-card" hidden aria-live="polite">
+      <div class="victory-icon" aria-hidden="true">&#9733;</div>
+      <h2 id="victory-title">Vault Unlocked!</h2>
+      <p class="victory-text" id="victory-text"></p>
+    </section>
+
+    <section class="history-section" id="history-section" hidden>
+      <button type="button" class="history-toggle" id="history-toggle" aria-expanded="false">
+        <span>Previous Clues (<span id="history-count">0</span>)</span>
+        <span class="chevron" aria-hidden="true">&#9662;</span>
+      </button>
+      <ol class="history-list" id="history-list" hidden></ol>
+    </section>
+
+    <footer class="footer">
+      <button type="button" class="btn-reset" id="reset-btn">Reset Progress</button>
+    </footer>
+  </main>
+
+  <script src="jwt-codec.js"></script>
+  <script src="hunt-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
