@@ -25,9 +25,6 @@
 
   var els = {
     title: document.getElementById('hunt-title'),
-    subtitle: document.getElementById('hunt-subtitle'),
-    badge: document.getElementById('stage-badge'),
-    progressFill: document.getElementById('progress-fill'),
     clueCard: document.getElementById('clue-card'),
     clueLabel: document.getElementById('clue-label'),
     clueText: document.getElementById('clue-text'),
@@ -45,6 +42,7 @@
     historyToggle: document.getElementById('history-toggle'),
     historyCount: document.getElementById('history-count'),
     historyList: document.getElementById('history-list'),
+    historyChevron: document.querySelector('.history-toggle .chevron'),
     resetBtn: document.getElementById('reset-btn')
   };
 
@@ -121,17 +119,16 @@
     }
   }
 
-  function render() {
-    document.title = meta.title + ' — Treasure Hunt';
-    els.title.textContent = meta.title;
-    els.subtitle.textContent = meta.subtitle || '';
+  function formatClueNumber(index) {
+    var num = index + 1;
+    return 'Clue ' + (num < 10 ? '0' + num : String(num));
+  }
 
-    var solvedCount = state.completed ? totalStages : state.currentStage;
-    var pct = totalStages > 0 ? Math.round((solvedCount / totalStages) * 100) : 0;
-    els.progressFill.style.width = pct + '%';
+  function render() {
+    document.title = meta.title;
+    els.title.textContent = meta.title;
 
     if (state.completed && state.victory) {
-      els.badge.textContent = 'Completed • ' + totalStages + ' / ' + totalStages;
       els.clueCard.hidden = true;
       els.victoryCard.hidden = false;
       els.victoryTitle.textContent = state.victory.title;
@@ -139,10 +136,9 @@
       renderMedia(els.victoryMedia, els.victoryImage, state.victory.image, state.victory.imageAlt);
     } else {
       var activeClue = state.clues[state.currentStage];
-      els.badge.textContent = 'Clue ' + (state.currentStage + 1) + ' of ' + totalStages;
       els.clueCard.hidden = false;
       els.victoryCard.hidden = true;
-      els.clueLabel.textContent = 'Clue #' + (state.currentStage + 1);
+      els.clueLabel.textContent = formatClueNumber(state.currentStage);
       els.clueText.textContent = activeClue.text || '';
       els.clueText.hidden = !activeClue.text;
       renderMedia(els.clueMedia, els.clueImage, activeClue.image, activeClue.imageAlt);
@@ -181,7 +177,7 @@
     var rawInput = els.input.value;
     var normalized = jwt.normalizePassword(rawInput, meta.caseSensitivePasswords);
     if (!normalized) {
-      showError('Please enter a passphrase.');
+      showError('Enter a passphrase.');
       els.input.focus();
       return;
     }
@@ -190,7 +186,7 @@
     var result = jwt.openToken(token, normalized, state.currentStage);
 
     if (!result.ok) {
-      showError('Incorrect passphrase. Double-check the clue and try again.');
+      showError('Wrong passphrase. Try again.');
       els.input.focus();
       els.input.select();
       return;
@@ -223,6 +219,7 @@
     var expanded = els.historyToggle.getAttribute('aria-expanded') === 'true';
     els.historyToggle.setAttribute('aria-expanded', String(!expanded));
     els.historyList.hidden = expanded;
+    els.historyChevron.textContent = expanded ? '+' : '-';
   });
 
   els.resetBtn.addEventListener('click', function () {
@@ -232,14 +229,14 @@
       clearTimeout(resetTimer);
       resetTimer = setTimeout(function () {
         els.resetBtn.classList.remove('confirming');
-        els.resetBtn.textContent = 'Reset Progress';
+        els.resetBtn.textContent = 'Reset progress';
       }, 4000);
       return;
     }
 
     clearTimeout(resetTimer);
     els.resetBtn.classList.remove('confirming');
-    els.resetBtn.textContent = 'Reset Progress';
+    els.resetBtn.textContent = 'Reset progress';
     state = defaultState();
     saveState(state);
     clearError();
