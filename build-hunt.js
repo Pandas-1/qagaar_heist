@@ -7,8 +7,42 @@ const QagaarJWT = require('./jwt-codec.js');
 
 const PUBLIC_BOOTSTRAP_KEY = 'qagaar-heist-public-v1';
 
+const MIME_TYPES = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml'
+};
+
 function randomSalt() {
   return crypto.randomBytes(8).toString('hex');
+}
+
+function resolveImageSource(imageRef, baseDir) {
+  if (!imageRef || typeof imageRef !== 'string') {
+    return null;
+  }
+  const trimmed = imageRef.trim();
+  if (!trimmed) {
+    return null;
+  }
+  if (/^(https?:\/\/|data:)/i.test(trimmed)) {
+    return trimmed;
+  }
+
+  const absPath = path.resolve(baseDir, trimmed);
+  if (!fs.existsSync(absPath)) {
+    throw new Error(`Image file not found: ${trimmed} (resolved to ${absPath})`);
+  }
+  const ext = path.extname(absPath).toLowerCase();
+  const mime = MIME_TYPES[ext];
+  if (!mime) {
+    throw new Error(`Unsupported image extension "${ext}" for ${trimmed}. Supported: ${Object.keys(MIME_TYPES).join(', ')}`);
+  }
+  const b64 = fs.readFileSync(absPath).toString('base64');
+  return `data:${mime};base64,${b64}`;
 }
 
 function validateConfig(config) {
@@ -18,8 +52,10 @@ function validateConfig(config) {
   if (!config.title || typeof config.title !== 'string') {
     throw new Error('Missing or invalid "title" in hunt-config.json.');
   }
-  if (!config.initialHint || typeof config.initialHint !== 'string') {
-    throw new Error('Missing or invalid "initialHint" in hunt-config.json.');
+  const hasInitialHint = typeof config.initialHint === 'string' && config.initialHint.trim().length > 0;
+  const hasInitialImage = typeof config.initialImage === 'string' && config.initialImage.trim().length > 0;
+  if (!hasInitialHint && !hasInitialImage) {
+    throw new Error('hunt-config.json must have "initialHint" and/or "initialImage".');
   }
   if (!Array.isArray(config.stages) || config.stages.length === 0) {
     throw new Error('"stages" must be a non-empty array.');
@@ -37,8 +73,12 @@ function validateConfig(config) {
       if (typeof stage.victoryMessage !== 'string' || !stage.victoryMessage.trim()) {
         throw new Error(`Final stage (${idx + 1}) must have a "victoryMessage".`);
       }
-    } else if (typeof stage.hint !== 'string' || !stage.hint.trim()) {
-      throw new Error(`Stage ${idx + 1} must have a "hint" leading to the next place.`);
+    } else {
+      const hasHint = typeof stage.hint === 'string' && stage.hint.trim().length > 0;
+      const hasImage = typeof stage.image === 'string' && stage.image.trim().length > 0;
+      if (!hasHint && !hasImage) {
+        throw new Error(`Stage ${idx + 1} must have a "hint" and/or "image" leading to the next place.`);
+      }
     }
   });
 }
@@ -52,11 +92,14 @@ function main() {
   validateConfig(config);
 
   const caseSensitive = Boolean(config.caseSensitivePasswords);
+  const initialImage = resolveImageSource(config.initialImage, __dirname);
 
   const initialPayload = {
     title: config.title,
     subtitle: config.subtitle || '',
-    initialHint: config.initialHint,
+    initialHint: config.initialHint || '',
+    initialImage: initialImage,
+    initialImageAlt: config.initialImageAlt || 'Clue image',
     totalStages: config.stages.length,
     caseSensitivePasswords: caseSensitive
   };
@@ -70,15 +113,21 @@ function main() {
 
   const stageTokens = config.stages.map((stage, idx) => {
     const isLast = idx === config.stages.length - 1;
+    const image = resolveImageSource(stage.image, __dirname);
+
     const payload = isLast
       ? {
           type: 'victory',
           title: stage.victoryTitle || 'Vault Unlocked!',
-          message: stage.victoryMessage
+          message: stage.victoryMessage,
+          image: image,
+          imageAlt: stage.imageAlt || 'Victory image'
         }
       : {
           type: 'hint',
-          hint: stage.hint
+          hint: stage.hint || '',
+          image: image,
+          imageAlt: stage.imageAlt || 'Clue image'
         };
 
     const normalizedSecret = QagaarJWT.normalizePassword(stage.password, caseSensitive);
